@@ -1,4 +1,4 @@
-<!doctype html><html lang="id"><head><script>window.KAMPUNG_KONEKTOR_URL="https://kampung-aring.go.altare.global/events";</script><meta charset="utf-8">
+<!doctype html><html lang="id"><head><script>window.KAMPUNG_KONEKTOR_URL="";</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Kampung Aring Live — versi kit Adit</title>
 <script>try{if(new URLSearchParams(location.search).get("tes")!=="1")document.documentElement.classList.add("mode-live-kampung")}catch(e){document.documentElement.classList.add("mode-live-kampung")}</script>
@@ -5809,6 +5809,7 @@ function sapaJoinKonektorKampung(namaJoinKonektor){
     if(pendingJoinKonektor)sapaJoinKonektorKampung(pendingJoinKonektor);
   },jedaJoinKonektor);
 }
+var giftPendingKampung={},giftSelesaiKampung={},likeTotalTerakhirKampung=null;
 function dispatchEventKonektorKampung(eventKonektorKampung){
   if(!eventKonektorKampung||typeof eventKonektorKampung!=="object")return false;
   /* Terima bentuk event konektor Node maupun Python/TikTokLive:
@@ -5830,7 +5831,13 @@ function dispatchEventKonektorKampung(eventKonektorKampung){
     if(!teksKomentarKonektor)return false;
     jawabKomentarKonektorKampung(userEventKonektor,teksKomentarKonektor);
   }else if(tipeEventKonektor==="like"){
-    eventAksi("like",userEventKonektor,null,false,Number(dataKonektor.count||dataKonektor.likeCount||dataKonektor.total)||1);
+    var likeDeltaKampung=Number(dataKonektor.likeCount||dataKonektor.count)||0;
+    if(!likeDeltaKampung&&Number(dataKonektor.totalLikeCount||dataKonektor.total)>0){
+      var likeTotalKampung=Number(dataKonektor.totalLikeCount||dataKonektor.total);
+      likeDeltaKampung=likeTotalTerakhirKampung==null?1:Math.max(0,likeTotalKampung-likeTotalTerakhirKampung);
+      likeTotalTerakhirKampung=likeTotalKampung;
+    }
+    if(likeDeltaKampung>0)eventAksi("like",userEventKonektor,null,false,likeDeltaKampung);
   }else if(tipeEventKonektor==="follow"||tipeEventKonektor==="share"||tipeEventKonektor==="subscribe"){
     eventAksi(tipeEventKonektor,userEventKonektor);
   }else if(tipeEventKonektor==="join"){
@@ -5845,7 +5852,16 @@ function dispatchEventKonektorKampung(eventKonektorKampung){
     var namaGiftKonektor=String(giftMentahKonektor||"Gift");
     var aksiGiftKonektor=String(dataKonektor.action||dataKonektor.aksi||"").trim().toLowerCase()
       ||tentukanAksiGiftKampung(namaGiftKonektor,koinGiftKonektor);
-    window.kampungAksi(aksiGiftKonektor,userEventKonektor,koinGiftKonektor,namaGiftKonektor);
+    var idGiftKampung=String(dataKonektor.groupId||dataKonektor.msgId||dataKonektor.messageId||"");
+    var jalankanGiftKampung=function(){window.kampungAksi(aksiGiftKonektor,userEventKonektor,koinGiftKonektor,namaGiftKonektor);};
+    if(idGiftKampung&&giftSelesaiKampung[idGiftKampung])return true;
+    if(dataKonektor.repeatEnd===false&&idGiftKampung){
+      clearTimeout(giftPendingKampung[idGiftKampung]);
+      giftPendingKampung[idGiftKampung]=setTimeout(function(){giftSelesaiKampung[idGiftKampung]=1;jalankanGiftKampung();},3500);
+      return true;
+    }
+    if(idGiftKampung){clearTimeout(giftPendingKampung[idGiftKampung]);giftSelesaiKampung[idGiftKampung]=1;}
+    jalankanGiftKampung();
   }else return false;
   return true;
 }
@@ -6082,7 +6098,7 @@ var simpan={username:"orangaring_id",mode:"sse",sseUrl:"http://127.0.0.1:8787/ev
 try{var lama=JSON.parse(localStorage.getItem(LS)||"{}");for(var k in simpan)if(lama[k])simpan[k]=lama[k];}catch(e){}
 var params=new URLSearchParams(location.search);
 if(params.get("username"))simpan.username=params.get("username").replace(/^@/,"");
-var ws=null,wsMau=false,wsTimer=0,wsStatus={terhubung:false,url:null,jumlahEvent:0,eventTerakhir:null,errorTerakhir:null};
+var ws=null,wsMau=false,wsTimer=0,wsPercobaan=0,wsStatus={terhubung:false,url:null,jumlahEvent:0,eventTerakhir:null,eventTerakhirNama:null,eventTerakhirWaktu:null,errorTerakhir:null};
 function el(tag,css,teks){var n=document.createElement(tag);if(css)n.style.cssText=css;if(teks!=null)n.textContent=teks;return n;}
 var gaya=el("style",null,
 "#btn-menu-konektor{position:fixed;top:10px;right:10px;z-index:100001;background:rgba(20,12,6,.78);color:#FFE9A8;border:1.5px solid rgba(255,233,168,.7);border-radius:999px;padding:7px 12px;font:800 12px system-ui,sans-serif;cursor:pointer}"+
@@ -6116,7 +6132,7 @@ panel.innerHTML=
 '<input id="mk-sse-url" autocomplete="off" spellcheck="false">'+
 '<label for="mk-ws-url">Alamat TikFinity WebSocket</label>'+
 '<input id="mk-ws-url" autocomplete="off" spellcheck="false">'+
-'<div class="catatan">TikFinity harus jalan di komputer yang sama dan sudah tersambung ke LIVE.</div>'+
+'<div class="catatan">TikFinity Desktop harus jalan di <b>alat yang sama</b> dengan halaman ini dan sudah tersambung ke LIVE. Di HP, 127.0.0.1 = HP ini, bukan komputer. Halaman HTTPS bisa diblokir browser saat menyentuh ws lokal; APK/OBS lokal lebih aman.</div>'+
 '<label for="mk-streamkey">Stream key (sementara saja)</label>'+
 '<input id="mk-streamkey" type="password" autocomplete="off" spellcheck="false" placeholder="Tempel di sini bila perlu disalin">'+
 '<div class="catatan"><b>Tidak disimpan dan tidak dikirim ke mana pun.</b> Web ini tidak bisa live memakai stream key; key dipakai di Restream/OBS/TikTok LIVE Studio. Tutup halaman = hilang.</div>'+
@@ -6154,20 +6170,29 @@ function putusWs(){
 }
 function sambungWs(){
   bacaForm();putusWs();wsMau=true;
-  wsStatus.url=normalWs(simpan.wsUrl);wsStatus.errorTerakhir=null;
+  var basisWs=normalWs(simpan.wsUrl);
+  var calonWs=[basisWs];
+  if(/127\.0\.0\.1/.test(basisWs))calonWs.push(basisWs.replace("127.0.0.1","localhost"));
+  if(/localhost/.test(basisWs))calonWs.push(basisWs.replace("localhost","127.0.0.1"));
+  wsStatus.url=calonWs[wsPercobaan%calonWs.length];wsStatus.errorTerakhir=null;
   var soket;
   try{soket=new WebSocket(wsStatus.url);}
   catch(e){wsStatus.errorTerakhir=String(e&&e.message||e);jadwalWs();return;}
   ws=soket;
   soket.onopen=function(){if(ws!==soket)return;wsStatus.terhubung=true;wsStatus.errorTerakhir=null;perbaruiStatus();};
   soket.onmessage=function(m){
-    var data;try{data=JSON.parse(m.data);}catch(e){wsStatus.errorTerakhir="event TikFinity tidak valid";return;}
+    var data;try{data=JSON.parse(m.data);}catch(e){wsStatus.errorTerakhir="event TikFinity tidak valid (bukan JSON)";perbaruiStatus();return;}
     wsStatus.eventTerakhir=data;
+    wsStatus.eventTerakhirNama=String(data.event||data.type||"tanpa-nama");
+    wsStatus.eventTerakhirWaktu=new Date().toISOString();
     if(window.kampungDispatchKonektor&&window.kampungDispatchKonektor(data))wsStatus.jumlahEvent++;
     perbaruiStatus();
   };
-  soket.onerror=function(){if(ws===soket)wsStatus.errorTerakhir="WebSocket TikFinity gagal/putus";};
-  soket.onclose=function(){if(ws!==soket)return;ws=null;wsStatus.terhubung=false;perbaruiStatus();if(wsMau)jadwalWs();};
+  soket.onerror=function(){if(ws===soket)wsStatus.errorTerakhir="WebSocket TikFinity gagal ke "+wsStatus.url+" — TikFinity Desktop belum jalan di alat ini, port salah, atau browser memblokir ws lokal dari halaman HTTPS.";};
+  soket.onclose=function(ev){if(ws!==soket)return;var pernahNyambung=wsStatus.terhubung;ws=null;wsStatus.terhubung=false;
+    if(wsMau&&!pernahNyambung)wsPercobaan++;
+    if(wsMau&&!wsStatus.errorTerakhir)wsStatus.errorTerakhir="WebSocket TikFinity tertutup (kode "+(ev&&ev.code||"?")+"). Cek TikFinity Desktop jalan di alat yang sama.";
+    perbaruiStatus();if(wsMau)jadwalWs();};
 }
 function jadwalWs(){clearTimeout(wsTimer);wsTimer=setTimeout(function(){if(wsMau)sambungWs();},3000);}
 function sambung(){
@@ -6190,7 +6215,7 @@ function statusGabungan(){
   var sse=window.kampungKonektorStatus?window.kampungKonektorStatus():{};
   return{username:simpan.username,mode:simpan.mode,
     sse:{terhubung:!!sse.terhubung,url:sse.url||simpan.sseUrl,jumlahEvent:sse.jumlahEvent||0,errorTerakhir:sse.errorTerakhir||null},
-    tikfinity:{terhubung:wsStatus.terhubung,url:wsStatus.url||normalWs(simpan.wsUrl),jumlahEvent:wsStatus.jumlahEvent,errorTerakhir:wsStatus.errorTerakhir},
+    tikfinity:{terhubung:wsStatus.terhubung,url:wsStatus.url||normalWs(simpan.wsUrl),jumlahEvent:wsStatus.jumlahEvent,eventTerakhirNama:wsStatus.eventTerakhirNama,eventTerakhirWaktu:wsStatus.eventTerakhirWaktu,errorTerakhir:wsStatus.errorTerakhir},
     streamKeyTerisi:id("mk-streamkey").value.length>0,streamKeyDisimpan:false};
 }
 function perbaruiStatus(){
@@ -6198,7 +6223,7 @@ function perbaruiStatus(){
   id("mk-status").innerHTML=
     "<b>Status koneksi</b><br>Akun: @"+s.username+"<br>"+
     "SSE lokal: <b>"+(s.sse.terhubung?"nyambung":"putus")+"</b> · event "+s.sse.jumlahEvent+"<br>"+
-    "TikFinity: <b>"+(s.tikfinity.terhubung?"nyambung":"putus")+"</b> · event "+s.tikfinity.jumlahEvent+
+    "TikFinity: <b>"+(s.tikfinity.terhubung?(s.tikfinity.jumlahEvent?"nyambung + event LIVE masuk":"socket nyambung, menunggu event LIVE asli"):"putus")+"</b> · event "+s.tikfinity.jumlahEvent+(s.tikfinity.eventTerakhirNama?" · terakhir: "+s.tikfinity.eventTerakhirNama:"")+
     ((s.sse.errorTerakhir||s.tikfinity.errorTerakhir)?"<br><span style='color:#A33'>"+String(s.tikfinity.errorTerakhir||s.sse.errorTerakhir)+"</span>":"");
 }
 function tes(jenis){
@@ -6216,7 +6241,7 @@ id("mk-tes-like").addEventListener("click",function(){tes("like");});
 id("mk-tes-komen").addEventListener("click",function(){tes("comment");});
 id("mk-tes-gift").addEventListener("click",function(){tes("gift");});
 id("mk-hapus-key").addEventListener("click",function(){id("mk-streamkey").value="";perbaruiStatus();});
-["mk-username","mk-mode","mk-sse-url","mk-ws-url"].forEach(function(x){id(x).addEventListener("change",function(){bacaForm();perbaruiStatus();});});
+["mk-username","mk-mode","mk-sse-url","mk-ws-url"].forEach(function(x){id(x).addEventListener("change",function(){bacaForm();perbaruiStatus();if(x==="mk-mode")sambung();});});
 id("mk-streamkey").addEventListener("input",perbaruiStatus);
 window.addEventListener("beforeunload",function(){id("mk-streamkey").value="";});
 window.kampungBukaMenuKonektor=function(){panel.classList.add("buka");perbaruiStatus();};
@@ -6226,6 +6251,7 @@ window.kampungMenuKonektorPutus=putus;
 window.kampungTesEventKonektor=tes;
 if(params.get("pengaturan")==="1")panel.classList.add("buka");
 perbaruiStatus();setInterval(perbaruiStatus,700);
+if(simpan.mode==="tikfinity")sambung();
 })();
 </script>
 <script>
@@ -6245,7 +6271,7 @@ try{var o0=JSON.parse(localStorage.getItem(LS)||"{}");for(var kk in opsi)if(o0[k
 /* Migrasi 404: model 2.x ditutup utk key baru; Voice ID harus ID asli, bukan nama spt "viki". */
 if(/gemini-(2\.|1\.)/.test(opsi.geminiModel||""))opsi.geminiModel="gemini-3.5-flash-lite";
 if(!/^[A-Za-z0-9]{16,}$/.test(opsi.elevenVoice||""))opsi.elevenVoice="pNInz6obpgDQGcFmaJgB";
-var statusAI={gemini:{terakhir:null,error:null,jumlah:0},eleven:{terakhir:null,error:null,jumlah:0}};
+var statusAI={gemini:{keadaan:'belum-dites',terakhir:null,error:null,jumlah:0,modelTerbukti:null},eleven:{keadaan:'belum-dites',terakhir:null,error:null,jumlah:0,voiceTerbukti:null}};
 function el(tag,html){var n=document.createElement(tag);if(html)n.innerHTML=html;return n;}
 var box=el("div");
 box.innerHTML=
@@ -6260,11 +6286,11 @@ box.innerHTML=
 '<input id="ai-gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="Tempel API key Gemini">'+
 '<label for="ai-gemini-model">Model Gemini</label>'+
 '<select id="ai-gemini-model"><option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (pengganti resmi 2.5-flash, cepat)</option><option value="gemini-4-hydrogen">gemini-4-hydrogen (baru, cepat)</option><option value="gemini-3.8-flash">gemini-3.8-flash (lebih pintar)</option></select>'+
-'<div class="catatan">Model lama gemini-2.5-flash ditutup untuk API key baru (404). Kalau model pilihan 404, otomatis dicoba model pengganti.</div>'+
+'<div class="catatan">Tempel key = otomatis dites ke API asli Google: daftar model akunmu diambil dulu, model yang benar-benar bisa generateContent dipilih, lalu 1 jawaban pendek diminta. Status baru hijau kalau Google membalas.</div>'+
 '<label for="ai-persona">Persona Adit</label>'+
 '<textarea id="ai-persona" rows="4" style="width:100%;padding:10px;border:1.5px solid #D8B878;border-radius:10px;font:14px system-ui,sans-serif;background:#fff;color:#332211"></textarea>'+
 '<label><input id="ai-gemini-aktif" type="checkbox" style="width:auto"> Pakai Gemini untuk jawab komentar</label>'+
-'<div class="catatan">Tanpa key / Gemini gagal: otomatis balik ke jawaban template. Key hanya di sesi tab ini.</div>'+
+'<div class="catatan">Tanpa key / Gemini gagal: otomatis balik ke jawaban template. Key hanya di sesi tab ini, tidak disimpan permanen.</div>'+
 '<div class="baris"><button id="ai-tes-gemini" type="button">Tes Gemini</button><button id="ai-hapus-gemini" class="aman" type="button">Hapus key Gemini</button></div>'+
 
 '<label for="ai-eleven-key">ElevenLabs API key (suara Adit)</label>'+
@@ -6283,7 +6309,7 @@ box.innerHTML=
 '<label for="ai-eleven-model">Model ElevenLabs</label>'+
 '<select id="ai-eleven-model"><option value="eleven_multilingual_v2">eleven_multilingual_v2 (Indonesia bagus)</option><option value="eleven_flash_v2_5">eleven_flash_v2_5 (cepat)</option></select>'+
 '<label><input id="ai-eleven-aktif" type="checkbox" style="width:auto"> Pakai ElevenLabs untuk suara Adit</label>'+
-'<div class="catatan">Tanpa key/Voice ID / gagal: otomatis suara browser. Key hanya di sesi tab ini.<br><b>HTTP 402</b> = masalah kuota/paket ElevenLabs (kredit habis, atau suara library tidak boleh dipakai akun gratis lewat API) — bukan salah kode/Voice ID. Solusi gratis: tetap suara browser. Berbayar: upgrade/isi kredit di ElevenLabs.</div>'+
+'<div class="catatan">Tempel key = otomatis dites ke API asli ElevenLabs (ambil suara akun, lalu 1 suara pendek). Kalau suara pilihan kena 402/404, suara premade lain dicoba otomatis. <b>HTTP 402</b> = kuota/paket: kredit habis atau suara library tidak boleh dipakai akun gratis lewat API. Kalau semua 402, suara browser gratis dipakai dan status ditulis gagal, bukan pura-pura berhasil.</div>'+
 '<div class="baris"><button id="ai-tes-eleven" type="button">Tes Suara ElevenLabs</button><button id="ai-hapus-eleven" class="aman" type="button">Hapus key ElevenLabs</button></div>'+
 
 '<div class="status" id="ai-status">Status AI: memeriksa…</div>'+
@@ -6339,9 +6365,9 @@ function baca(){
 function perbarui(){
   var g=statusAI.gemini,e=statusAI.eleven;
   id("ai-status").innerHTML="<b>Status AI</b><br>"+
-   "Gemini: <b>"+(kunci.gemini?(opsi.geminiAktif?"siap":"mati"):"belum ada key")+"</b> · jawaban "+g.jumlah+
+   "Gemini: <b>"+(!kunci.gemini?"belum ada key":!opsi.geminiAktif?"mati":g.keadaan==="asli-ok"?"✅ TERBUKTI JALAN ("+(g.modelTerbukti||opsi.geminiModel)+")":g.keadaan==="mengetes"?"⏳ mengetes ke Google…":g.keadaan==="gagal"?"❌ gagal tes asli":"key terisi, belum dites")+"</b> · jawaban "+g.jumlah+
    (g.error?"<br><span style='color:#A33'>"+g.error+"</span>":"")+"<br>"+
-   "ElevenLabs: <b>"+(kunci.eleven&&opsi.elevenVoice?(opsi.elevenAktif?"siap":"mati"):"belum ada key/Voice ID")+"</b> · suara "+e.jumlah+
+   "ElevenLabs: <b>"+(!kunci.eleven?"belum ada key":!opsi.elevenAktif?"mati":e.keadaan==="asli-ok"?"✅ TERBUKTI JALAN":e.keadaan==="mengetes"?"⏳ mengetes ke ElevenLabs…":e.keadaan==="gagal"?"❌ gagal tes asli (suara browser dipakai)":"key terisi, belum dites")+"</b> · suara "+e.jumlah+
    (e.error?"<br><span style='color:#A33'>"+e.error+"</span>":"")+"<br>"+
    "Grafik: <b>"+opsi.kualitas+"</b> · pixel ratio "+(window.kampungPerf?window.kampungPerf.renderer.getPixelRatio():"-");
 }
@@ -6360,13 +6386,46 @@ id("ai-salin-rtmp").addEventListener("click",function(){salin(id("ai-rtmp").valu
 function detailError(j,status){
   try{var d=j&&(j.error&&(j.error.message||j.error.status)||j.detail&&(j.detail.message||j.detail.status||j.detail));return d?String(d).slice(0,180):"HTTP "+status;}catch(e){return "HTTP "+status;}
 }
+
+var modelAkunGemini=null,modelAkunUntukKey="";
+function sidikKey(k){var h=0;for(var i=0;i<k.length;i++)h=((h<<5)-h+k.charCodeAt(i))|0;return k.length+":"+h;}
+async function ambilModelGemini(){
+  if(modelAkunGemini&&modelAkunUntukKey===sidikKey(kunci.gemini))return modelAkunGemini;
+  var ctrl=new AbortController(),timer=setTimeout(function(){ctrl.abort();},12000);
+  try{
+    var r=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",{signal:ctrl.signal,headers:{"x-goog-api-key":kunci.gemini}});
+    if(!r.ok){var ej=null;try{ej=await r.json();}catch(e){}throw new Error("daftar model HTTP "+r.status+": "+detailError(ej,r.status));}
+    var j=await r.json();
+    var daftar=(j.models||[]).filter(function(m){
+      var nama=String(m.name||"").replace(/^models\//,"");
+      var metode=m.supportedGenerationMethods||m.supportedActions||[];
+      return metode.indexOf("generateContent")>=0&&!/tts|image|live|audio|transcribe|embedding|veo|imagen|lyria|omni/i.test(nama);
+    }).map(function(m){return String(m.name).replace(/^models\//,"");});
+    if(!daftar.length)throw new Error("akun/key ini tidak punya model generateContent");
+    var urut=["gemini-3.5-flash-lite","gemini-3.1-flash-lite","gemini-4-hydrogen","gemini-helium","gemini-3.6-flash","gemini-3.8-flash","gemini-4-neon","gemini-2.5-flash-lite","gemini-2.5-flash"];
+    daftar.sort(function(a,b){var ia=urut.indexOf(a),ib=urut.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib);});
+    modelAkunGemini=daftar;modelAkunUntukKey=sidikKey(kunci.gemini);
+    var sel=id("ai-gemini-model"),pilih=daftar.indexOf(opsi.geminiModel)>=0?opsi.geminiModel:daftar[0];
+    sel.innerHTML="";daftar.forEach(function(m){var o=document.createElement("option");o.value=m;o.textContent=m+" (dari akunmu)";sel.appendChild(o);});
+    sel.value=pilih;opsi.geminiModel=pilih;simpanOpsi();
+    return daftar;
+  }finally{clearTimeout(timer);}
+}
 window.kampungOtakGemini=async function(nama,teks){
   baca();
   if(!opsi.geminiAktif||!kunci.gemini)return null;
-  var calon=[opsi.geminiModel,"gemini-3.5-flash-lite","gemini-4-hydrogen","gemini-3.8-flash"].filter(function(m,i,a){return m&&a.indexOf(m)===i;});
+  statusAI.gemini.keadaan="mengetes";perbarui();
+  var calon;
+  try{calon=await ambilModelGemini();}
+  catch(errList){
+    /* Daftar model gagal bukan berarti generate pasti gagal: coba model pilihan sekali, error aslinya tetap ditampilkan bila gagal. */
+    calon=[opsi.geminiModel];
+    statusAI.gemini.error="Daftar model gagal ("+(errList&&errList.message||errList)+"), mencoba model pilihan langsung…";perbarui();
+  }
+  calon=[opsi.geminiModel].concat(calon).filter(function(m,i,a){return m&&a.indexOf(m)===i;}).slice(0,6);
   var errTerakhir=null;
   for(var ci=0;ci<calon.length;ci++){
-   var model=calon[ci],ctrl=new AbortController(),timer=setTimeout(function(){ctrl.abort();},12000);
+   var model=calon[ci],ctrl=new AbortController(),timer=setTimeout(function(){ctrl.abort();},15000);
    try{
     var r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
       method:"POST",signal:ctrl.signal,
@@ -6374,60 +6433,83 @@ window.kampungOtakGemini=async function(nama,teks){
       body:JSON.stringify({systemInstruction:{parts:[{text:opsi.persona}]},
         contents:[{role:"user",parts:[{text:"Penonton @"+String(nama||"penonton").replace(/^@/,"")+" berkomentar: "+String(teks||"")}]}],
         generationConfig:{maxOutputTokens:140,temperature:0.8}})});
-    if(!r.ok){var ej=null;try{ej=await r.json();}catch(e){}throw new Error("Gemini "+detailError(ej,r.status));}
+    if(!r.ok){var ej=null;try{ej=await r.json();}catch(e){}throw new Error("HTTP "+r.status+": "+detailError(ej,r.status));}
     var j=await r.json();
     var out=((j.candidates||[])[0]||{}).content;
     out=out&&out.parts?out.parts.map(function(p){return p.text||"";}).join("").trim():"";
-    if(!out)throw new Error("Gemini balas kosong");
-    if(opsi.geminiModel!==model){opsi.geminiModel=model;id("ai-gemini-model").value=model;simpanOpsi();}
-    statusAI.gemini.jumlah++;statusAI.gemini.error=null;statusAI.gemini.terakhir=out;perbarui();
+    if(!out)throw new Error("Google membalas kosong (finishReason "+((((j.candidates||[])[0]||{}).finishReason)||"?")+")");
+    opsi.geminiModel=model;try{id("ai-gemini-model").value=model;}catch(e){}simpanOpsi();
+    statusAI.gemini.jumlah++;statusAI.gemini.error=null;statusAI.gemini.terakhir=out;
+    statusAI.gemini.keadaan="asli-ok";statusAI.gemini.modelTerbukti=model;perbarui();
     return out.slice(0,320);
-   }catch(err){errTerakhir=err;if(!/404|not found|no longer available/i.test(String(err&&err.message||err)))break;}
+   }catch(err){errTerakhir=err;
+     if(/HTTP (400|401|403|429)/.test(String(err&&err.message||err)))break;}
    finally{clearTimeout(timer);}
   }
-  statusAI.gemini.error="Gemini gagal ("+(errTerakhir&&errTerakhir.message||errTerakhir)+"), pakai jawaban template.";
+  statusAI.gemini.keadaan="gagal";
+  statusAI.gemini.error="Gemini GAGAL tes asli: "+(errTerakhir&&errTerakhir.message||errTerakhir)+" — jawaban template dipakai. Cek key dari aistudio.google.com/apikey dan kuota project-nya.";
   perbarui();return null;
 };
 window.kampungElevenAktif=function(){return !!(opsi.elevenAktif&&kunci.eleven&&opsi.elevenVoice);};
 var audioEleven=null;
-window.kampungSuaraElevenLabs=async function(teks){
-  baca();
-  if(!window.kampungElevenAktif())return false;
+var suaraPremadeEleven=["pNInz6obpgDQGcFmaJgB","nPczCjzI2devNBz1zQrb","JBFqnCBsd6RMkjVDRZzb","IKne3meq5aSn9XLyUdCD","21m00Tcm4TlvDq8ikWAM"];
+async function cobaSuaraEleven(voiceId,teks){
   var ctrl=new AbortController(),timer=setTimeout(function(){ctrl.abort();},20000);
   try{
-    var r=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(opsi.elevenVoice),{
+    var r=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(voiceId)+"?output_format=mp3_44100_128",{
       method:"POST",signal:ctrl.signal,
       headers:{"Content-Type":"application/json","xi-api-key":kunci.eleven,"Accept":"audio/mpeg"},
       body:JSON.stringify({text:String(teks||"").slice(0,500),model_id:opsi.elevenModel,
         voice_settings:{stability:0.5,similarity_boost:0.75}})});
-    if(!r.ok){var ej2=null;try{ej2=await r.json();}catch(e){}throw new Error("ElevenLabs HTTP "+r.status+": "+detailError(ej2,r.status)+(r.status===404?" — Voice ID tidak dikenal akun ini, pilih suara dari daftar.":r.status===402?" — kuota/paket: kredit habis atau suara ini butuh paket berbayar di akun gratis. Ini bukan salah Voice ID; pakai suara browser gratis, atau upgrade/isi kredit ElevenLabs.":""));}
+    if(!r.ok){var ej=null;try{ej=await r.json();}catch(e){}
+      var kode=ej&&ej.detail&&(ej.detail.code||ej.detail.status)||"";
+      throw new Error("HTTP "+r.status+(kode?" "+kode:"")+": "+detailError(ej,r.status));}
     var blob=await r.blob();
-    if(!blob||blob.size<100)throw new Error("Audio ElevenLabs kosong");
+    if(!blob||blob.size<100)throw new Error("audio kosong dari ElevenLabs");
+    return blob;
+  }finally{clearTimeout(timer);}
+}
+window.kampungSuaraElevenLabs=async function(teks){
+  baca();
+  if(!window.kampungElevenAktif())return false;
+  statusAI.eleven.keadaan="mengetes";perbarui();
+  var calon=[opsi.elevenVoice].concat(suaraPremadeEleven).filter(function(v,i,a){return v&&a.indexOf(v)===i;});
+  var errTerakhir=null,percobaan=[];
+  for(var vi=0;vi<calon.length;vi++){
+   try{
+    var blob=await cobaSuaraEleven(calon[vi],teks);
     var url=URL.createObjectURL(blob);
     if(audioEleven){try{audioEleven.pause();}catch(e){}}
     audioEleven=new Audio(url);
     var mainAudio=audioEleven.play();
     if(mainAudio&&mainAudio.then)await Promise.race([mainAudio,new Promise(function(res){setTimeout(res,2500);})]);
-    statusAI.eleven.jumlah++;statusAI.eleven.error=null;statusAI.eleven.terakhir=String(teks||"").slice(0,120);perbarui();
+    if(opsi.elevenVoice!==calon[vi]){opsi.elevenVoice=calon[vi];opsi.elevenVoiceCustom="";
+      try{id("ai-eleven-voice-custom").value="";id("ai-eleven-voice").value=calon[vi];}catch(e){}simpanOpsi();}
+    statusAI.eleven.jumlah++;statusAI.eleven.error=null;statusAI.eleven.terakhir=String(teks||"").slice(0,120);
+    statusAI.eleven.keadaan="asli-ok";statusAI.eleven.voiceTerbukti=calon[vi];perbarui();
     return true;
-  }catch(err){
-    statusAI.eleven.error="ElevenLabs gagal ("+(err&&err.message||err)+"), pakai suara browser.";
-    perbarui();return false;
-  }finally{clearTimeout(timer);}
+   }catch(err){errTerakhir=err;percobaan.push(String(err&&err.message||err).slice(0,90));
+     if(/HTTP (400|401|403|429|422)/.test(String(err&&err.message||err)))break;}
+  }
+  statusAI.eleven.keadaan="gagal";
+  statusAI.eleven.error="ElevenLabs GAGAL tes asli ("+percobaan.length+" suara dicoba): "+(errTerakhir&&errTerakhir.message||errTerakhir)+
+    (/402/.test(percobaan.join(" "))?" — ini kuota/paket akun gratis, bukan salah tempel key. Suara browser gratis dipakai.":" — suara browser dipakai.");
+  perbarui();return false;
 };
 id("ai-ambil-voice").addEventListener("click",async function(){
   baca();
   if(!kunci.eleven){statusAI.eleven.error="Isi API key ElevenLabs dulu.";perbarui();return;}
   try{
-    var r=await fetch("https://api.elevenlabs.io/v2/voices?page_size=100",{headers:{"xi-api-key":kunci.eleven}});
+    var r=await fetch("https://api.elevenlabs.io/v2/voices?page_size=100&category=premade",{headers:{"xi-api-key":kunci.eleven}});
     if(!r.ok){var ej3=null;try{ej3=await r.json();}catch(e){}throw new Error(detailError(ej3,r.status));}
     var j=await r.json(),daftar=(j.voices||[]).filter(function(v){return v&&v.voice_id;});
     if(!daftar.length)throw new Error("akun tidak punya suara");
     var sel=id("ai-eleven-voice");sel.innerHTML="";
     daftar.forEach(function(v){var o=document.createElement("option");o.value=v.voice_id;
       o.textContent=v.name+((v.labels&&(v.labels.gender||v.labels.age))?" — "+[v.labels.gender,v.labels.age].filter(Boolean).join(", "):"");sel.appendChild(o);});
-    var cowok=daftar.find(function(v){return /male/i.test(String(v.labels&&v.labels.gender||""))&&!/female/i.test(String(v.labels&&v.labels.gender||""));});
-    sel.value=(cowok||daftar[0]).voice_id;id("ai-eleven-voice-custom").value="";baca();
+    var cowok=daftar.find(function(v){return v.category==="premade"&&/male/i.test(String(v.labels&&v.labels.gender||""))&&!/female/i.test(String(v.labels&&v.labels.gender||""));})
+      ||daftar.find(function(v){return v.category==="premade";})||daftar[0];
+    sel.value=cowok.voice_id;id("ai-eleven-voice-custom").value="";baca();
     statusAI.eleven.error=null;perbarui();
     id("ai-status").innerHTML+="<br>"+daftar.length+" suara akun dimuat, dipilih: "+sel.options[sel.selectedIndex].textContent;
   }catch(err){statusAI.eleven.error="Ambil suara gagal ("+(err&&err.message||err)+"). Daftar bawaan tetap bisa dipakai; key mungkin hanya izin Text to Speech.";perbarui();}
@@ -6436,7 +6518,7 @@ id("ai-tes-gemini").addEventListener("click",async function(){
   baca();
   if(!kunci.gemini){statusAI.gemini.error="Isi API key Gemini dulu.";perbarui();return;}
   var j=await window.kampungOtakGemini("tes_gemini","halo Adit, lagi apa?");
-  if(j&&window.kampungBicaraAdit)window.kampungBicaraAdit(j);
+  if(j){var b=document.getElementById("adit-bubble");if(b){b.textContent=j;b.style.opacity="1";setTimeout(function(){b.style.opacity="0";},5200);}}
 });
 id("ai-tes-eleven").addEventListener("click",async function(){
   baca();
@@ -6445,9 +6527,31 @@ id("ai-tes-eleven").addEventListener("click",async function(){
   var ok=await window.kampungSuaraElevenLabs(teks);
   if(ok){var b=document.getElementById("adit-bubble");if(b){b.textContent=teks;b.style.opacity="1";setTimeout(function(){b.style.opacity="0";},5200);}}
 });
+
+var timerAutoGemini=0,timerAutoEleven=0,sidikTesGemini="",sidikTesEleven="";
+async function autoTesGemini(){
+  baca();if(!kunci.gemini||sidikTesGemini===sidikKey(kunci.gemini))return;
+  sidikTesGemini=sidikKey(kunci.gemini);
+  var j=await window.kampungOtakGemini("tes_otomatis","halo Adit, lagi apa?");
+  if(j){var b=document.getElementById("adit-bubble");if(b){b.textContent=j;b.style.opacity="1";setTimeout(function(){b.style.opacity="0";},5200);}}
+}
+async function autoTesEleven(){
+  baca();if(!kunci.eleven||sidikTesEleven===sidikKey(kunci.eleven))return;
+  sidikTesEleven=sidikKey(kunci.eleven);
+  /* Ambil suara premade akun dulu bila key mengizinkan; gagal ambil daftar tidak membatalkan tes TTS. */
+  try{id("ai-ambil-voice").click();await new Promise(function(res){setTimeout(res,1800);});}catch(e){}
+  await window.kampungSuaraElevenLabs("Halo warga Kampung Aring, ini suara Adit!");
+}
+function jadwalAutoGemini(){clearTimeout(timerAutoGemini);timerAutoGemini=setTimeout(autoTesGemini,700);}
+function jadwalAutoEleven(){clearTimeout(timerAutoEleven);timerAutoEleven=setTimeout(autoTesEleven,700);}
+id("ai-gemini-key").addEventListener("paste",jadwalAutoGemini);
+id("ai-gemini-key").addEventListener("change",jadwalAutoGemini);
+id("ai-eleven-key").addEventListener("paste",jadwalAutoEleven);
+id("ai-eleven-key").addEventListener("change",jadwalAutoEleven);
+window.kampungAutoTesAI=function(){sidikTesGemini="";sidikTesEleven="";autoTesGemini();autoTesEleven();};
 window.kampungLiveAIStatus=function(){baca();return{
-  gemini:{keyTerisi:!!kunci.gemini,aktif:opsi.geminiAktif,model:opsi.geminiModel,jumlah:statusAI.gemini.jumlah,error:statusAI.gemini.error,terakhir:statusAI.gemini.terakhir},
-  eleven:{keyTerisi:!!kunci.eleven,voiceTerisi:!!opsi.elevenVoice,voiceId:opsi.elevenVoice,aktif:opsi.elevenAktif,model:opsi.elevenModel,jumlah:statusAI.eleven.jumlah,error:statusAI.eleven.error},
+  gemini:{keyTerisi:!!kunci.gemini,aktif:opsi.geminiAktif,keadaan:statusAI.gemini.keadaan,model:opsi.geminiModel,modelTerbukti:statusAI.gemini.modelTerbukti,jumlah:statusAI.gemini.jumlah,error:statusAI.gemini.error,terakhir:statusAI.gemini.terakhir},
+  eleven:{keyTerisi:!!kunci.eleven,voiceTerisi:!!opsi.elevenVoice,voiceId:opsi.elevenVoice,voiceTerbukti:statusAI.eleven.voiceTerbukti,aktif:opsi.elevenAktif,keadaan:statusAI.eleven.keadaan,model:opsi.elevenModel,jumlah:statusAI.eleven.jumlah,error:statusAI.eleven.error},
   kualitas:opsi.kualitas,pixelRatio:window.kampungPerf?window.kampungPerf.renderer.getPixelRatio():null,
   urlObs:id("ai-url-obs").value,rtmp:id("ai-rtmp").value};};
 terapkanKualitas();perbarui();setInterval(perbarui,1500);
