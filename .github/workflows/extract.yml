@@ -1,6 +1,8 @@
 name: Extract package
 on:
   push:
+    paths:
+      - 'kampung-aring-pages.zip'
   workflow_dispatch:
 permissions:
   contents: write
