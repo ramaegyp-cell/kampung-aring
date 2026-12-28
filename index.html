@@ -5831,7 +5831,7 @@ function dispatchEventKonektorKampung(eventKonektorKampung){
     if(!teksKomentarKonektor)return false;
     jawabKomentarKonektorKampung(userEventKonektor,teksKomentarKonektor);
   }else if(tipeEventKonektor==="like"){
-    var likeDeltaKampung=Number(dataKonektor.likeCount||dataKonektor.count)||0;
+    var likeDeltaKampung=Number(dataKonektor.likeCount||dataKonektor.count)||1;
     if(!likeDeltaKampung&&Number(dataKonektor.totalLikeCount||dataKonektor.total)>0){
       var likeTotalKampung=Number(dataKonektor.totalLikeCount||dataKonektor.total);
       likeDeltaKampung=likeTotalTerakhirKampung==null?1:Math.max(0,likeTotalKampung-likeTotalTerakhirKampung);
@@ -5905,19 +5905,21 @@ window.kampungNormalisasiUrlKonektor=normalisasiUrlKonektorKampung;
       kandidatUrlKonektor.push(normalKandidatKonektor);
   }
   if(paramKonektorKampung!==null)tambahKandidatKonektor(paramKonektorKampung);
-  else if(halamanLokalKonektor)tambahKandidatKonektor("local");
   else{
     tambahKandidatKonektor(window.KAMPUNG_KONEKTOR_URL||"");
-    /* Halaman publik yang dipakai untuk live di mesin yang sama (Kaggle/OBS):
-       kalau konektor publik mati, coba konektor lokal mesin itu. */
-    if(modeLiveKonektor)tambahKandidatKonektor("local");
+    /* SELALU coba konektor lokal mesin yang membuka halaman (Kaggle/OBS/HP
+       yang menjalankan server konektor), walau tanpa ?live=1 dan walau
+       halaman publik. Ini penyebab tap-tap mati pas live 2026-12-29:
+       halaman dibuka tanpa parameter sehingga tidak pernah menyambung SSE.
+       Matikan hanya dengan ?konektor=0. */
+    tambahKandidatKonektor("local");
   }
   var indeksKandidatKonektor=0;
   var sumberEventKonektorKampung=null,timerSambungUlangKonektorKampung=0,timerSembunyiStatusKonektor=0;
   var badgeKonektorKampung=document.createElement("div");
   badgeKonektorKampung.id="status-konektor-kampung";
   badgeKonektorKampung.style.cssText="position:fixed;left:10px;bottom:10px;z-index:99999;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font:600 12px system-ui,sans-serif;pointer-events:none;transition:opacity .4s";
-  badgeKonektorKampung.textContent="Konektor: menyambung…";
+  badgeKonektorKampung.textContent="Konektor: menyambung…";if(!modeLiveKonektor&&!halamanLokalKonektor)badgeKonektorKampung.style.opacity="0";
   if(document.body)document.body.appendChild(badgeKonektorKampung);
   function tampilStatusKonektorKampung(teksStatusKonektor,sembunyiStatusKonektor){
     badgeKonektorKampung.textContent=teksStatusKonektor;
@@ -5975,7 +5977,7 @@ window.kampungNormalisasiUrlKonektor=normalisasiUrlKonektorKampung;
   }
   function jadwalSambungUlangKonektorKampung(){
     statusKonektorKampung.percobaan++;
-    var jedaSambungKonektor=Math.min(15000,1000*Math.pow(2,Math.min(4,statusKonektorKampung.percobaan-1)));
+    var jedaSambungKonektor=Math.min(5000,1000*Math.pow(2,Math.min(3,statusKonektorKampung.percobaan-1)));
     clearTimeout(timerSambungUlangKonektorKampung);
     timerSambungUlangKonektorKampung=setTimeout(sambungKonektorKampung,jedaSambungKonektor);
   }
